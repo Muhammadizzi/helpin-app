@@ -1,0 +1,16 @@
+-- Tahap 2 — Perbaikan bug ditemukan saat testing: query tabel apa pun oleh
+-- role 'anon' (belum login) error "permission denied for function
+-- current_user_role" alih-alih cuma menghasilkan 0 baris.
+--
+-- Sebab: Postgres RLS tetap mengevaluasi SEMUA policy SELECT pada tabel
+-- untuk role yang melakukan query, termasuk policy yang memanggil
+-- current_user_role() (mis. profiles_select_staff), meski policy itu akan
+-- bernilai false untuk anon. Karena EXECUTE fungsi ini sempat dicabut dari
+-- anon (migration 20260809000002), evaluasi policy gagal keras dengan
+-- error permission, bukan sekadar ditolak.
+--
+-- Perbaikan: kembalikan EXECUTE ke anon. Trade-off keamanannya kecil —
+-- yang dulu diberi warning oleh advisor hanyalah anon bisa memanggil
+-- fungsi ini langsung via RPC, tapi karena auth.uid() kosong saat belum
+-- login, hasilnya cuma NULL (tidak ada data yang bocor).
+grant execute on function public.current_user_role() to anon;
