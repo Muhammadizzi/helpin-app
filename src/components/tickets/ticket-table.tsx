@@ -18,6 +18,7 @@ export type TicketRow = {
   created_at: string;
   categories: { name: string } | null;
   customer?: { full_name: string | null } | null;
+  agent?: { full_name: string | null } | null;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -30,10 +31,16 @@ export function TicketTable({
   tickets,
   basePath = "/customer",
   showCustomerColumn = false,
+  showAgentColumn = false,
+  showCreateCta = true,
+  emptyMessage = "Tiket yang kamu buat akan muncul di sini.",
 }: {
   tickets: TicketRow[];
   basePath?: string;
   showCustomerColumn?: boolean;
+  showAgentColumn?: boolean;
+  showCreateCta?: boolean;
+  emptyMessage?: string;
 }) {
   if (tickets.length === 0) {
     return (
@@ -41,13 +48,9 @@ export function TicketTable({
         <InboxIcon className="size-8 text-muted-foreground" />
         <div>
           <p className="font-medium">Belum ada tiket</p>
-          <p className="text-sm text-muted-foreground">
-            {showCustomerColumn
-              ? "Tiket yang di-assign ke kamu akan muncul di sini."
-              : "Tiket yang kamu buat akan muncul di sini."}
-          </p>
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
         </div>
-        {!showCustomerColumn && (
+        {showCreateCta && (
           <Link href={`${basePath}/tickets/new`} className={buttonVariants()}>
             Buat Tiket
           </Link>
@@ -63,6 +66,7 @@ export function TicketTable({
           <TableRow>
             <TableHead>Subjek</TableHead>
             {showCustomerColumn && <TableHead>Customer</TableHead>}
+            {showAgentColumn && <TableHead>Agent</TableHead>}
             <TableHead>Kategori</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Dibuat</TableHead>
@@ -82,6 +86,11 @@ export function TicketTable({
               {showCustomerColumn && (
                 <TableCell className="text-muted-foreground">
                   {ticket.customer?.full_name ?? "-"}
+                </TableCell>
+              )}
+              {showAgentColumn && (
+                <TableCell className="text-muted-foreground">
+                  {ticket.agent?.full_name ?? "Belum di-assign"}
                 </TableCell>
               )}
               <TableCell className="text-muted-foreground">

@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState } from "react";
 import { updateTicketStatusAction, type TicketFormState } from "@/lib/actions/tickets";
-import { TICKET_STATUSES } from "@/lib/validations/ticket";
+import { TICKET_STATUSES, getAllowedNextStatuses } from "@/lib/validations/ticket";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -15,39 +15,41 @@ import {
 export function StatusUpdateForm({
   ticketId,
   currentStatus,
+  restrictToFlow = false,
 }: {
   ticketId: string;
   currentStatus: string;
+  /** Agent hanya boleh pilih transisi valid; supervisor boleh bebas. */
+  restrictToFlow?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<TicketFormState, FormData>(
     updateTicketStatusAction,
     undefined,
   );
-  const [status, setStatus] = useState(currentStatus);
 
-  // Sinkron ulang kalau prop currentStatus berubah (mis. setelah
-  // revalidatePath dari server action lain menyegarkan halaman).
-  useEffect(() => {
-    setStatus(currentStatus);
-  }, [currentStatus]);
+  const options = restrictToFlow
+    ? [
+        currentStatus,
+        ...getAllowedNextStatuses(currentStatus).filter((s) => s !== currentStatus),
+      ]
+    : TICKET_STATUSES;
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="ticketId" value={ticketId} />
       <div className="space-y-1">
-        <Select
-          name="status"
-          value={status}
-          onValueChange={(value) => value && setStatus(value)}
-          required
-        >
+        {/* key={currentStatus}: remount bersih tiap currentStatus berubah
+            (mis. setelah revalidatePath), daripada sinkronkan prop -> state
+            lewat useEffect (anti-pattern, juga memicu ulang warning Base UI
+            soal defaultValue berubah pada instance yang sama). */}
+        <Select key={currentStatus} name="status" defaultValue={currentStatus} required>
           <SelectTrigger className="w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {TICKET_STATUSES.map((status) => (
-              <SelectItem key={status} value={status}>
-                {status}
+            {options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
               </SelectItem>
             ))}
           </SelectContent>

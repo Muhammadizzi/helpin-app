@@ -38,7 +38,13 @@ export default async function AgentTicketsPage({
 
       <StatusFilter active={status} basePath="/agent" />
 
-      <TicketTable tickets={tickets ?? []} basePath="/agent" showCustomerColumn />
+      <TicketTable
+        tickets={tickets ?? []}
+        basePath="/agent"
+        showCustomerColumn
+        showCreateCta={false}
+        emptyMessage="Tiket yang di-assign ke kamu akan muncul di sini."
+      />
     </div>
   );
 }

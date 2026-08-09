@@ -1,11 +1,14 @@
 "use server";
 
+import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
   createMessageSchema,
   createTicketSchema,
+  getAllowedNextStatuses,
+  reassignTicketSchema,
   updateTicketStatusSchema,
 } from "@/lib/validations/ticket";
 
@@ -113,6 +116,31 @@ export async function updateTicketStatusAction(
     redirect("/login");
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  // Supervisor/admin boleh override bebas (perbaiki kesalahan, dsb).
+  // Agent wajib ikut alur status resmi — dicek di sini karena ini
+  // aturan alur kerja, bukan batas otorisasi (RLS tetap yang menjaga
+  // agent hanya bisa update tiket miliknya sendiri).
+  if (profile?.role === "agent") {
+    const { data: ticket } = await supabase
+      .from("tickets")
+      .select("status")
+      .eq("id", parsed.data.ticketId)
+      .single();
+
+    const allowed = getAllowedNextStatuses(ticket?.status ?? "");
+    if (!ticket || !allowed.includes(parsed.data.status)) {
+      return {
+        error: `Tidak bisa mengubah status dari "${ticket?.status}" ke "${parsed.data.status}".`,
+      };
+    }
+  }
+
   const { error } = await supabase
     .from("tickets")
     .update({ status: parsed.data.status })
@@ -126,10 +154,85 @@ export async function updateTicketStatusAction(
   return undefined;
 }
 
+const reopenSchema = z.object({ ticketId: z.uuid("Tiket tidak valid") });
+
+export async function reopenTicketAction(
+  _prevState: TicketFormState,
+  formData: FormData,
+): Promise<TicketFormState> {
+  const parsed = reopenSchema.safeParse({ ticketId: formData.get("ticketId") });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  // Hanya kolom status yang dikirim — RLS (tickets_update_customer_reopen)
+  // + trigger prevent_reopen_tampering yang menegakkan bahwa transisi ini
+  // hanya boleh dari Resolved/Closed, dan tidak ada kolom lain yang berubah.
+  const { error } = await supabase
+    .from("tickets")
+    .update({ status: "Reopened" })
+    .eq("id", parsed.data.ticketId);
+
+  if (error) {
+    return { error: "Tiket tidak bisa dibuka kembali saat ini." };
+  }
+
+  revalidateTicketDetail(parsed.data.ticketId);
+  return undefined;
+}
+
+export async function reassignTicketAction(
+  _prevState: TicketFormState,
+  formData: FormData,
+): Promise<TicketFormState> {
+  const parsed = reassignTicketSchema.safeParse({
+    ticketId: formData.get("ticketId"),
+    agentId: formData.get("agentId"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { error } = await supabase
+    .from("tickets")
+    .update({ agent_id: parsed.data.agentId })
+    .eq("id", parsed.data.ticketId);
+
+  if (error) {
+    return { error: "Gagal meng-assign tiket. Coba lagi." };
+  }
+
+  revalidatePath("/supervisor");
+  revalidatePath("/agent");
+  revalidateTicketDetail(parsed.data.ticketId);
+  return undefined;
+}
+
 // Dipanggil dari portal customer & agent — revalidate kedua kemungkinan
 // path sekaligus daripada mengirim path aktif lewat form. Me-revalidate
 // path yang tidak pernah dirender bukan error, jadi ini aman.
 function revalidateTicketDetail(ticketId: string) {
   revalidatePath(`/customer/tickets/${ticketId}`);
   revalidatePath(`/agent/tickets/${ticketId}`);
+  revalidatePath(`/supervisor/tickets/${ticketId}`);
 }

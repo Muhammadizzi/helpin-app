@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TicketStatusBadge } from "@/components/tickets/status-badge";
 import { ReplyForm } from "@/components/tickets/reply-form";
+import { ReopenButton } from "@/components/tickets/reopen-button";
 import { TicketTimeline, type TimelineMessage } from "@/components/tickets/ticket-timeline";
 import { Separator } from "@/components/ui/separator";
 
@@ -70,6 +71,9 @@ export default async function TicketDetailPage({
         <p className="whitespace-pre-wrap rounded-lg border bg-card p-4 text-sm">
           {ticket.description}
         </p>
+        {(ticket.status === "Resolved" || ticket.status === "Closed") && (
+          <ReopenButton ticketId={ticket.id} />
+        )}
       </div>
 
       <Separator />

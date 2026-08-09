@@ -24,7 +24,29 @@ export const TICKET_STATUSES = [
   "Reopened",
 ] as const;
 
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+// Alur status resmi (lihat CLAUDE.md). Agent wajib ikut peta ini;
+// supervisor boleh override bebas (lihat updateTicketStatusAction).
+export const STATUS_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
+  Open: ["In Progress"],
+  "In Progress": ["Pending Customer", "Resolved"],
+  "Pending Customer": ["In Progress", "Resolved"],
+  Resolved: ["Closed", "Reopened"],
+  Closed: ["Reopened"],
+  Reopened: ["In Progress"],
+};
+
+export function getAllowedNextStatuses(current: string): TicketStatus[] {
+  return STATUS_TRANSITIONS[current as TicketStatus] ?? [];
+}
+
 export const updateTicketStatusSchema = z.object({
   ticketId: z.uuid("Tiket tidak valid"),
   status: z.enum(TICKET_STATUSES, "Status tidak valid"),
+});
+
+export const reassignTicketSchema = z.object({
+  ticketId: z.uuid("Tiket tidak valid"),
+  agentId: z.uuid("Agent tidak valid"),
 });

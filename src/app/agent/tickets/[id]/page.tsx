@@ -92,7 +92,7 @@ export default async function AgentTicketDetailPage({
         </p>
       </div>
 
-      <StatusUpdateForm ticketId={ticket.id} currentStatus={ticket.status} />
+      <StatusUpdateForm ticketId={ticket.id} currentStatus={ticket.status} restrictToFlow />
 
       <Separator />
 
