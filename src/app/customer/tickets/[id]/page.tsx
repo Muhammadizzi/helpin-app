@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TicketStatusBadge } from "@/components/tickets/status-badge";
 import { ReplyForm } from "@/components/tickets/reply-form";
+import { TicketTimeline, type TimelineMessage } from "@/components/tickets/ticket-timeline";
 import { Separator } from "@/components/ui/separator";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -40,11 +41,20 @@ export default async function TicketDetailPage({
     notFound();
   }
 
-  const { data: messages } = await supabase
+  const { data: rawMessages } = await supabase
     .from("ticket_messages")
     .select("id, body, sender_id, created_at")
     .eq("ticket_id", id)
     .order("created_at", { ascending: true });
+
+  const messages: TimelineMessage[] = (rawMessages ?? []).map((message) => ({
+    id: message.id,
+    body: message.body,
+    created_at: message.created_at,
+    isInternal: false,
+    isMine: message.sender_id === user!.id,
+    senderLabel: message.sender_id === user!.id ? "Kamu" : "Tim Support",
+  }));
 
   return (
     <div className="space-y-6">
@@ -66,31 +76,7 @@ export default async function TicketDetailPage({
 
       <div className="space-y-4">
         <h2 className="font-medium">Percakapan</h2>
-        {messages && messages.length > 0 ? (
-          <ul className="space-y-3">
-            {messages.map((message) => {
-              const isMine = message.sender_id === user!.id;
-              return (
-                <li
-                  key={message.id}
-                  className={`rounded-lg border p-3 text-sm ${
-                    isMine ? "bg-card" : "bg-muted/50"
-                  }`}
-                >
-                  <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {isMine ? "Kamu" : "Tim Support"}
-                    </span>
-                    <span>{dateTimeFormatter.format(new Date(message.created_at))}</span>
-                  </div>
-                  <p className="whitespace-pre-wrap">{message.body}</p>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">Belum ada balasan.</p>
-        )}
+        <TicketTimeline messages={messages} />
       </div>
 
       <Separator />

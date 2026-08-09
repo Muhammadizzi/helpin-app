@@ -17,6 +17,7 @@ export type TicketRow = {
   status: string;
   created_at: string;
   categories: { name: string } | null;
+  customer?: { full_name: string | null } | null;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
@@ -25,7 +26,15 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
-export function TicketTable({ tickets }: { tickets: TicketRow[] }) {
+export function TicketTable({
+  tickets,
+  basePath = "/customer",
+  showCustomerColumn = false,
+}: {
+  tickets: TicketRow[];
+  basePath?: string;
+  showCustomerColumn?: boolean;
+}) {
   if (tickets.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-16 text-center">
@@ -33,12 +42,16 @@ export function TicketTable({ tickets }: { tickets: TicketRow[] }) {
         <div>
           <p className="font-medium">Belum ada tiket</p>
           <p className="text-sm text-muted-foreground">
-            Tiket yang kamu buat akan muncul di sini.
+            {showCustomerColumn
+              ? "Tiket yang di-assign ke kamu akan muncul di sini."
+              : "Tiket yang kamu buat akan muncul di sini."}
           </p>
         </div>
-        <Link href="/customer/tickets/new" className={buttonVariants()}>
-          Buat Tiket
-        </Link>
+        {!showCustomerColumn && (
+          <Link href={`${basePath}/tickets/new`} className={buttonVariants()}>
+            Buat Tiket
+          </Link>
+        )}
       </div>
     );
   }
@@ -49,6 +62,7 @@ export function TicketTable({ tickets }: { tickets: TicketRow[] }) {
         <TableHeader>
           <TableRow>
             <TableHead>Subjek</TableHead>
+            {showCustomerColumn && <TableHead>Customer</TableHead>}
             <TableHead>Kategori</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Dibuat</TableHead>
@@ -59,12 +73,17 @@ export function TicketTable({ tickets }: { tickets: TicketRow[] }) {
             <TableRow key={ticket.id}>
               <TableCell className="font-medium">
                 <Link
-                  href={`/customer/tickets/${ticket.id}`}
+                  href={`${basePath}/tickets/${ticket.id}`}
                   className="block underline-offset-4 outline-none hover:underline focus-visible:underline"
                 >
                   {ticket.subject}
                 </Link>
               </TableCell>
+              {showCustomerColumn && (
+                <TableCell className="text-muted-foreground">
+                  {ticket.customer?.full_name ?? "-"}
+                </TableCell>
+              )}
               <TableCell className="text-muted-foreground">
                 {ticket.categories?.name ?? "-"}
               </TableCell>

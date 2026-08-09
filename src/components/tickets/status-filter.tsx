@@ -11,7 +11,13 @@ const FILTERS = [
   { value: "Reopened", label: "Reopened" },
 ] as const;
 
-export function StatusFilter({ active }: { active?: string }) {
+export function StatusFilter({
+  active,
+  basePath = "/customer",
+}: {
+  active?: string;
+  basePath?: string;
+}) {
   return (
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter status tiket">
       {FILTERS.map((filter) => {
@@ -19,7 +25,7 @@ export function StatusFilter({ active }: { active?: string }) {
         return (
           <Link
             key={filter.label}
-            href={filter.value ? `/customer?status=${encodeURIComponent(filter.value)}` : "/customer"}
+            href={filter.value ? `${basePath}?status=${encodeURIComponent(filter.value)}` : basePath}
             role="tab"
             aria-selected={isActive}
             className={cn(

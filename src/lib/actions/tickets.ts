@@ -3,7 +3,11 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createMessageSchema, createTicketSchema } from "@/lib/validations/ticket";
+import {
+  createMessageSchema,
+  createTicketSchema,
+  updateTicketStatusSchema,
+} from "@/lib/validations/ticket";
 
 export type TicketFormState = { error: string } | undefined;
 
@@ -56,6 +60,7 @@ export async function createMessageAction(
   const parsed = createMessageSchema.safeParse({
     ticketId: formData.get("ticketId"),
     body: formData.get("body"),
+    isInternal: formData.get("isInternal") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -75,13 +80,56 @@ export async function createMessageAction(
     ticket_id: parsed.data.ticketId,
     sender_id: user.id,
     body: parsed.data.body,
-    is_internal: false,
+    is_internal: parsed.data.isInternal ?? false,
   });
 
   if (error) {
     return { error: "Gagal mengirim balasan. Coba lagi." };
   }
 
-  revalidatePath(`/customer/tickets/${parsed.data.ticketId}`);
+  revalidateTicketDetail(parsed.data.ticketId);
   return undefined;
+}
+
+export async function updateTicketStatusAction(
+  _prevState: TicketFormState,
+  formData: FormData,
+): Promise<TicketFormState> {
+  const parsed = updateTicketStatusSchema.safeParse({
+    ticketId: formData.get("ticketId"),
+    status: formData.get("status"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { error } = await supabase
+    .from("tickets")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.ticketId);
+
+  if (error) {
+    return { error: "Gagal mengubah status. Coba lagi." };
+  }
+
+  revalidateTicketDetail(parsed.data.ticketId);
+  return undefined;
+}
+
+// Dipanggil dari portal customer & agent — revalidate kedua kemungkinan
+// path sekaligus daripada mengirim path aktif lewat form. Me-revalidate
+// path yang tidak pernah dirender bukan error, jadi ini aman.
+function revalidateTicketDetail(ticketId: string) {
+  revalidatePath(`/customer/tickets/${ticketId}`);
+  revalidatePath(`/agent/tickets/${ticketId}`);
 }
