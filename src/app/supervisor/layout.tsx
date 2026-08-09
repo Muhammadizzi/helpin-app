@@ -9,7 +9,7 @@ export default async function SupervisorLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { profile } = await requireRole(["supervisor"]);
+  const { profile } = await requireRole(["supervisor", "admin"]);
 
   return (
     <div className="flex min-h-dvh flex-col">

@@ -1,4 +1,6 @@
-export type Role = "customer" | "agent" | "supervisor" | "admin";
+export const ROLES = ["customer", "agent", "supervisor", "admin"] as const;
+
+export type Role = (typeof ROLES)[number];
 
 // Halaman utama tiap role setelah login. Juga dipakai requireRole()
 // untuk redirect user yang salah masuk area (lihat lib/auth/require-role.ts).
