@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { QueryProvider } from "@/components/query-provider";
 import "./globals.css";
@@ -14,8 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HelpDesk App",
-  description: "Aplikasi ticketing / helpdesk",
+  title: "SIGAP — Smart Helpdesk",
+  description: "Aplikasi ticketing / helpdesk SIGAP",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#113056",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
